@@ -8533,7 +8533,7 @@ SYSCALL_DEFINE5(perf_event_open,
 	if (flags & ~PERF_FLAG_ALL)
 		return -EINVAL;
 
-	if (perf_paranoid_any() && !capable(CAP_SYS_ADMIN))
+	if (perf_paranoid_any() && !perfmon_capable())
 		return -EACCES;
 
 	err = perf_copy_attr(attr_uptr, &attr);
@@ -8611,7 +8611,7 @@ SYSCALL_DEFINE5(perf_event_open,
 			goto err_cpus;
 
 		/*
-		 * Reuse ptrace permission checks for now.
+		 * Preserve ptrace permission checks for backwards compatibility.
 		 *
 		 * We must hold cred_guard_mutex across this and any potential
 		 * perf_install_in_context() call for this new event to
@@ -8619,7 +8619,8 @@ SYSCALL_DEFINE5(perf_event_open,
 		 * perf_event_exit_task() that could imply).
 		 */
 		err = -EACCES;
-		if (!ptrace_may_access(task, PTRACE_MODE_READ_REALCREDS))
+		if (!perfmon_capable() &&
+		    !ptrace_may_access(task, PTRACE_MODE_READ_REALCREDS))
 			goto err_cred;
 	}
 

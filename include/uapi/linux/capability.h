@@ -352,7 +352,10 @@ struct vfs_cap_data {
 #define CAP_AUDIT_READ		37
 
 
-#define CAP_LAST_CAP         CAP_AUDIT_READ
+/* Allow privileged performance monitoring and observability. */
+#define CAP_PERFMON		38
+
+#define CAP_LAST_CAP         CAP_PERFMON
 
 #define cap_valid(x) ((x) >= 0 && (x) <= CAP_LAST_CAP)
 
