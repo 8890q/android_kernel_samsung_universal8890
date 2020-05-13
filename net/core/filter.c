@@ -2835,8 +2835,9 @@ sk_filter_func_proto(enum bpf_func_id func_id)
 	case BPF_FUNC_ringbuf_query:
 		return &bpf_ringbuf_query_proto;
 	case BPF_FUNC_trace_printk:
-		if (capable(CAP_SYS_ADMIN))
+		if (perfmon_capable())
 			return bpf_get_trace_printk_proto();
+		return NULL;
 	case BPF_FUNC_get_socket_cookie:
 		return &bpf_get_socket_cookie_proto;
 	case BPF_FUNC_get_socket_uid:

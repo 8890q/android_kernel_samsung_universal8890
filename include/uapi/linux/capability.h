@@ -260,6 +260,7 @@ struct vfs_cap_data {
 /* Allow setting encryption key on loopback filesystem */
 /* Allow setting zone reclaim policy */
 
+/* Allow everything under CAP_BPF and CAP_PERFMON for compatibility. */
 #define CAP_SYS_ADMIN        21
 
 /* Allow use of reboot() */
@@ -355,7 +356,14 @@ struct vfs_cap_data {
 /* Allow privileged performance monitoring and observability. */
 #define CAP_PERFMON		38
 
-#define CAP_LAST_CAP         CAP_PERFMON
+/*
+ * Allow privileged BPF operations. Loading networking programs also requires
+ * CAP_NET_ADMIN; tracing programs and pointer disclosure require CAP_PERFMON.
+ * CAP_SYS_ADMIN remains a backwards-compatible fallback for both capabilities.
+ */
+#define CAP_BPF			39
+
+#define CAP_LAST_CAP         CAP_BPF
 
 #define cap_valid(x) ((x) >= 0 && (x) <= CAP_LAST_CAP)
 

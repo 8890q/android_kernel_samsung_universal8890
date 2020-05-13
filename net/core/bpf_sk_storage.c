@@ -577,7 +577,7 @@ static int bpf_sk_storage_map_alloc_check(union bpf_attr *attr)
 	    attr->key_size != sizeof(int) || !attr->value_size)
 		return -EINVAL;
 
-	if (!capable(CAP_SYS_ADMIN))
+	if (!bpf_capable())
 		return -EPERM;
 
 	if (attr->value_size >= KMALLOC_MAX_SIZE -

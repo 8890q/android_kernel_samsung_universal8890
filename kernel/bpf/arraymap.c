@@ -58,7 +58,7 @@ static struct bpf_map *array_map_alloc(union bpf_attr *attr)
 {
 	bool percpu = attr->map_type == BPF_MAP_TYPE_PERCPU_ARRAY;
 	u32 elem_size, index_mask, max_entries;
-	bool unpriv = !capable(CAP_SYS_ADMIN);
+	bool unpriv = !perfmon_capable();
 	u64 cost, array_size, mask64;
 	struct bpf_array *array;
 	int ret;
