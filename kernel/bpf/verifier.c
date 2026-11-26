@@ -2537,23 +2537,46 @@ static int check_cond_jmp_op(struct bpf_verifier_env *env,
 
 	dst_reg = &regs[insn->dst_reg];
 
-	/* detect if R == 0 where R was initialized to zero earlier */
-	if (BPF_SRC(insn->code) == BPF_K &&
-	    (opcode == BPF_JEQ || opcode == BPF_JNE) &&
-	    dst_reg->type == CONST_IMM && dst_reg->imm == insn->imm) {
-		if (opcode == BPF_JEQ) {
-			/* if (imm == imm) goto pc+off;
-			 * only follow the goto, ignore fall-through
-			 */
-			*insn_idx += insn->off;
-			return 0;
-		} else {
-			/* if (imm != imm) goto pc+off;
-			 * only follow fall-through branch, since
-			 * that's where the program will go
-			 */
-			return 0;
+	/* A constant comparison has only one reachable successor.  In
+	 * particular, do not fork an impossible path on each loop iteration.
+	 */
+	if (dst_reg->type == CONST_IMM &&
+	    (BPF_SRC(insn->code) == BPF_K ||
+	     regs[insn->src_reg].type == CONST_IMM)) {
+		u64 dst = dst_reg->imm;
+		u64 src = BPF_SRC(insn->code) == BPF_K ?
+			(s64)insn->imm : regs[insn->src_reg].imm;
+		bool taken;
+
+		switch (opcode) {
+		case BPF_JEQ:
+			taken = dst == src;
+			break;
+		case BPF_JNE:
+			taken = dst != src;
+			break;
+		case BPF_JGT:
+			taken = dst > src;
+			break;
+		case BPF_JGE:
+			taken = dst >= src;
+			break;
+		case BPF_JSGT:
+			taken = (s64)dst > (s64)src;
+			break;
+		case BPF_JSGE:
+			taken = (s64)dst >= (s64)src;
+			break;
+		case BPF_JSET:
+			taken = (dst & src) != 0;
+			break;
+		default:
+			verbose("invalid BPF_JMP opcode %x\n", opcode);
+			return -EINVAL;
 		}
+		if (taken)
+			*insn_idx += insn->off;
+		return 0;
 	}
 
 	other_branch = push_stack(env, *insn_idx + insn->off + 1, *insn_idx);
@@ -2808,8 +2831,8 @@ static int push_insn(int t, int w, int e, struct bpf_verifier_env *env)
 		insn_stack[cur_stack++] = w;
 		return 1;
 	} else if ((insn_state[w] & 0xF0) == DISCOVERED) {
-	//	verbose("back-edge from insn %d to %d\n", t, w);
-	//	return -EINVAL;
+		env->has_loops = true;
+		insn_state[t] = DISCOVERED | e;
 	} else if (insn_state[w] == EXPLORED) {
 		/* forward- or cross-edge */
 		insn_state[t] = DISCOVERED | e;
@@ -3090,6 +3113,15 @@ static int is_state_visited(struct bpf_verifier_env *env, int insn_idx)
 {
 	struct bpf_verifier_state_list *new_sl;
 	struct bpf_verifier_state_list *sl;
+
+	/* Cached states are recorded before their successors are proven safe.
+	 * That is valid only for an acyclic CFG.  With loops, reusing an active
+	 * state could incorrectly accept a nonterminating path.  Explore these
+	 * programs without pruning; the existing instruction and stack limits
+	 * bound verification, and every accepted path must reach BPF_EXIT.
+	 */
+	if (env->has_loops)
+		return 0;
 
 	sl = env->explored_states[insn_idx];
 	if (!sl)
