@@ -114,6 +114,15 @@ static void led_set(struct s2mpb02_led_data *led_data, int turn_way)
 	int id = data->id;
 	int value;
 
+	/*
+	 * GPC0-3 is pulled down in suspend on Exynos 8890. Use the PMIC's
+	 * I2C torch latch, as in 3.18, so the light survives deep sleep.
+	 * Keep GPIO off handling to release both pins back to the camera.
+	 */
+	if (IS_ENABLED(CONFIG_SOC_EXYNOS8890) &&
+	    id == S2MPB02_TORCH_LED_1 && data->brightness != LED_OFF)
+		turn_way = S2MPB02_LED_TURN_WAY_I2C;
+
 	if (turn_way == S2MPB02_LED_TURN_WAY_GPIO) {
 		/* Turn way LED by GPIO */
 		value = s2mpb02_led_get_en_value(led_data, 0);
