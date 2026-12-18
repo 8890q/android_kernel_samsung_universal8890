@@ -1401,7 +1401,19 @@ static inline int nm_hijack_dir_ops(struct nm_dir_node *dir_node, struct inode *
 
 static void nm_hijack_dentry_ops(struct inode *dir, struct dentry *dentry, bool injected)
 {
-#define DCACHE_OPS (DCACHE_OP_HASH | DCACHE_OP_COMPARE | DCACHE_OP_DELETE | DCACHE_OP_PRUNE | DCACHE_OP_REAL)
+/*
+ * Android 4.4 (and 4.2-4.x kernels carrying overlayfs v22) set
+ * DCACHE_OP_SELECT_INODE on dentries whose d_op has ->d_select_inode.
+ * vfs_open() calls dentry->d_op->d_select_inode() when it is set, so it must
+ * be dropped together with the other op flags once d_op is replaced by
+ * nm_dops (which has no ->d_select_inode), or open() jumps to NULL.
+ */
+#ifdef DCACHE_OP_SELECT_INODE
+#define NM_DCACHE_OP_SELECT_INODE DCACHE_OP_SELECT_INODE
+#else
+#define NM_DCACHE_OP_SELECT_INODE 0
+#endif
+#define DCACHE_OPS (DCACHE_OP_HASH | DCACHE_OP_COMPARE | DCACHE_OP_DELETE | DCACHE_OP_PRUNE | DCACHE_OP_REAL | NM_DCACHE_OP_SELECT_INODE)
     const struct dentry_operations *orig, *current_orig;
     struct nm_dir_ops *iop;
     typeof(dentry->d_flags) new_flags;
@@ -1468,7 +1480,7 @@ static void nm_clear_dops_sb(struct super_block *sb)
                     dentry->d_op = NULL;
                     dentry->d_flags &= ~(DCACHE_OP_REVALIDATE | DCACHE_OP_WEAK_REVALIDATE |
                                          DCACHE_OP_DELETE | DCACHE_OP_PRUNE |
-                                         DCACHE_OP_HASH | DCACHE_OP_COMPARE | DCACHE_OP_REAL | DCACHE_DONTCACHE);
+                                         DCACHE_OP_HASH | DCACHE_OP_COMPARE | DCACHE_OP_REAL | NM_DCACHE_OP_SELECT_INODE | DCACHE_DONTCACHE);
                 }
             }
             spin_unlock(&dentry->d_lock);
